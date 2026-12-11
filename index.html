@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tăng ca KSCL">
 <title>Chấm công tăng ca - Phòng KSCL</title>
 <style>
   :root { --navy:#1f3a5f; --gold:#c9a227; --bg:#f4f6fa; --line:#dde3ee; --ok:#1d8a4a; --err:#c0392b; }
@@ -19,6 +24,9 @@
   .card h2 { margin:0 0 12px; font-size:16px; color:var(--navy); }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
   label { display:block; font-size:12px; font-weight:600; color:#4a566b; margin-bottom:4px; }
+  textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:14px; font-family:inherit; background:#fff; resize:vertical; min-height:72px; }
+  textarea:focus { outline:2px solid var(--gold); border-color:transparent; }
+  td span { white-space:pre-wrap; word-break:break-word; }
   input, select { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:14px; font-family:inherit; background:#fff; }
   input:focus, select:focus { outline:2px solid var(--gold); border-color:transparent; }
   input[readonly] { background:#f1f5fb; color:#4a566b; }
@@ -51,6 +59,49 @@
   #pickCount { color:var(--navy); font-weight:700; }
   .kpis { display:flex; gap:12px; flex-wrap:wrap; margin:12px 0; }
   .kpi { background:#f1f5fb; border-radius:8px; padding:8px 14px; font-size:13px; } .kpi b { display:block; font-size:18px; color:var(--navy); }
+
+  /* ===== Giao diện điện thoại ===== */
+  input, select { min-height:42px; }
+  button { min-height:42px; }
+  @media (max-width: 720px) {
+    body { -webkit-text-size-adjust:100%; }
+    input, select, textarea { font-size:16px; }            /* tránh iPhone tự phóng to khi bấm vào ô nhập */
+    header { padding:10px 12px; }
+    header h1 { font-size:16px; }
+    .hright { width:100%; justify-content:space-between; }
+    main { margin:10px auto; padding:0 10px; gap:12px; }
+    .card { padding:12px; border-radius:12px; }
+    .login { margin:20px auto; }
+    .grid { grid-template-columns:1fr 1fr; gap:10px; }
+    .tabs { display:grid; grid-template-columns:repeat(auto-fit,minmax(0,1fr)); gap:6px; position:sticky; top:0; z-index:5; background:var(--bg); padding:6px 0; }
+    .tabs button { padding:10px 4px; font-size:13px; }
+    .row { gap:8px; }
+    .row > div { flex:1 1 140px; }
+    .row > button { flex:1 1 120px; }
+    #pickSearch { max-width:none !important; flex:1 1 100%; }
+    .picklist { grid-template-columns:1fr; max-height:240px; }
+    .picklist label { padding:7px 4px; font-size:15px; }
+    .picklist input { width:20px; height:20px; min-height:0; }
+    #btnSend { flex:2 1 160px; }
+    .calc { font-size:15px; }
+    .kpis { display:grid; grid-template-columns:1fr 1fr; }
+    /* bảng -> thẻ */
+    .tablewrap { max-height:none; overflow:visible; }
+    table, thead, tbody, tfoot, tr, td, th { display:block; }
+    thead { display:none; }
+    tbody tr { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:10px; background:#fff; }
+    tbody tr.pending { background:#fff8e1; }
+    td { border:0; padding:3px 0; display:flex; justify-content:space-between; gap:12px; text-align:right; }
+    td::before { content:attr(data-label); font-weight:600; color:#4a566b; text-align:left; flex:0 0 auto; }
+    td.empty { display:block; text-align:center; }
+    td.empty::before { content:none; }
+    td.act { justify-content:flex-end; }
+    td.act::before { content:none; }
+    .btn-del { border:1px solid var(--err); border-radius:8px; padding:8px 14px; font-size:14px; }
+    tfoot tr { display:flex; flex-wrap:wrap; gap:6px 14px; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:#f1f5fb; }
+    tfoot th { position:static; padding:0; background:none; }
+  }
+  @media (max-width: 380px) { .grid { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -105,7 +156,7 @@
           <div><label>Giờ bắt đầu *</label><input type="time" id="start" required value="17:00"></div>
           <div><label>Giờ kết thúc *</label><input type="time" id="end" required value="19:00"></div>
           <div><label>Nghỉ giữa ca (phút)</label><input type="number" id="breakMin" min="0" max="600" value="0"></div>
-          <div class="full"><label>Nội dung công việc</label><input id="task" maxlength="500" placeholder="VD: Kiểm tra lô hàng xuất khẩu"></div>
+          <div class="full"><label>Nội dung công việc</label><textarea id="task" rows="3" maxlength="1000" placeholder="VD: Kiểm tra lô hàng xuất khẩu&#10;(Enter để xuống dòng)"></textarea></div>
           <div class="full"><label>Ghi chú</label><input id="note" maxlength="500"></div>
           <div class="full calc">
             <div>Số giờ tăng ca: <b id="calcHours">0</b> giờ</div>
@@ -368,10 +419,10 @@ function render() {
   const list = full.filter(r => !r._pending);   // thống kê chỉ tính bản ghi đã lưu lên Sheet
   $('tbody').innerHTML = full.length ? full.map(r => `
     <tr class="${r._pending ? 'pending' : ''}">
-      ${isQL ? `<td>${esc(r.empId)}</td><td>${esc(r.name)}</td>` : ''}
-      <td>${esc(r.date)}</td><td>${esc(r.start)}–${esc(r.end)}</td><td class="num">${r.hours}</td>
-      <td>${esc(r.task)}${r.note ? '<br><small>' + esc(r.note) + '</small>' : ''}${r.enteredBy && r.enteredBy.toLowerCase() !== String(r.empId).toLowerCase() ? '<br><small>nhập bởi ' + esc(r.enteredBy) + '</small>' : ''}</td>
-      <td>${r._pending ? '<small>chờ gửi</small>' : `<button class="btn-del" data-id="${esc(r.id)}">Xóa</button>`}</td>
+      ${isQL ? `<td data-label="Mã NV">${esc(r.empId)}</td><td data-label="Họ tên">${esc(r.name)}</td>` : ''}
+      <td data-label="Ngày">${esc(r.date)}</td><td data-label="Giờ">${esc(r.start)}–${esc(r.end)}</td><td class="num" data-label="Số giờ">${r.hours}</td>
+      <td data-label="Nội dung"><span>${esc(r.task)}${r.note ? '<br><small>' + esc(r.note) + '</small>' : ''}${r.enteredBy && r.enteredBy.toLowerCase() !== String(r.empId).toLowerCase() ? '<br><small>nhập bởi ' + esc(r.enteredBy) + '</small>' : ''}</span></td>
+      <td class="act">${r._pending ? '<small>chờ gửi</small>' : `<button class="btn-del" data-id="${esc(r.id)}">Xóa</button>`}</td>
     </tr>`).join('') : `<tr><td colspan="8" class="empty">Chưa có dữ liệu</td></tr>`;
   $('kN').textContent = list.length;
   $('kH').textContent = rnd(list.reduce((s, r) => s + +r.hours, 0));
@@ -381,8 +432,8 @@ function render() {
     list.forEach(r => { const k = r.empId + '|' + r.name; g[k] = g[k] || { empId: r.empId, name: r.name, dept: r.dept, n: 0, h: 0 };
       g[k].n++; g[k].h += +r.hours; });
     const arr = Object.values(g).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-    $('sumBody').innerHTML = arr.length ? arr.map(x => `<tr><td>${esc(x.empId)}</td><td>${esc(x.name)}</td><td>${esc(x.dept)}</td>
-      <td class="num">${x.n}</td> <td class="num">${rnd(x.h)}</td></tr>`).join('')
+    $('sumBody').innerHTML = arr.length ? arr.map(x => `<tr><td data-label="Mã NV">${esc(x.empId)}</td><td data-label="Họ tên">${esc(x.name)}</td><td data-label="Bộ phận">${esc(x.dept)}</td>
+      <td class="num" data-label="Số lần">${x.n}</td><td class="num" data-label="Tổng giờ">${rnd(x.h)}</td></tr>`).join('')
       : `<tr><td colspan="5" class="empty">Chưa có dữ liệu</td></tr>`;
     $('sumFoot').innerHTML = arr.length ? `<tr><th colspan="3">Tổng</th><th class="num">${arr.reduce((s,x)=>s+x.n,0)}</th>
       <th class="num">${rnd(arr.reduce((s,x)=>s+x.h,0))}</th></tr>` : '';

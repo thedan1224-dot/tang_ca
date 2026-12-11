@@ -217,7 +217,7 @@ function addRow_(user, r) {
     row[COL['Kết thúc']] = r.end;
     row[COL['Nghỉ (phút)']] = Number(r.breakMin) || 0;
     row[COL['Số giờ']] = hours;
-    row[COL['Nội dung công việc']] = norm_(r.task).slice(0, 500);
+    row[COL['Nội dung công việc']] = norm_(r.task).slice(0, 1000);
     row[COL['Ghi chú']] = norm_(r.note).slice(0, 500);
     row[COL['Trạng thái']] = 'OK';
     row[COL['Người nhập']] = user.empId;   // luôn là người đang đăng nhập
