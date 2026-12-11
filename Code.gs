@@ -7,6 +7,7 @@
  *
  * Mọi yêu cầu đều qua doPost và được kiểm tra Mã NV + PIN ở phía máy chủ.
  * Danh sách tăng ca KHÔNG được trả về nếu chưa đăng nhập đúng.
+ * Ai cũng có thể gửi tăng ca cho nhiều người (mỗi người 1 dòng); cột "Người nhập" ghi người gửi.
  */
 
 const SHEET_DATA = 'TangCa';
@@ -15,12 +16,10 @@ const TZ = 'Asia/Ho_Chi_Minh';
 const MAX_FAILS = 5;          // sai PIN quá số lần này sẽ bị khóa tạm
 const LOCK_SECONDS = 600;     // thời gian khóa (giây)
 
-const TYPES = { 'Ngày thường': 1.5, 'Ngày nghỉ hằng tuần': 2, 'Ngày lễ, Tết': 3 };
-
 const HEADERS = [
   'ID', 'Thời gian gửi', 'Ngày', 'Mã NV', 'Họ tên', 'Bộ phận',
-  'Bắt đầu', 'Kết thúc', 'Nghỉ (phút)', 'Số giờ', 'Loại tăng ca', 'Hệ số',
-  'Nội dung công việc', 'Ghi chú', 'Trạng thái'
+  'Bắt đầu', 'Kết thúc', 'Nghỉ (phút)', 'Số giờ',
+  'Nội dung công việc', 'Ghi chú', 'Trạng thái', 'Người nhập'
 ];
 const COL = {}; HEADERS.forEach((h, i) => COL[h] = i);
 const USER_HEADERS = ['Mã NV', 'Họ tên', 'Bộ phận', 'PIN', 'Vai trò'];
@@ -35,6 +34,10 @@ function dataSheet_() {
       .setFontWeight('bold').setBackground('#1f3a5f').setFontColor('#ffffff');
     sh.setFrozenRows(1);
     [3, 7, 8].forEach(c => sh.getRange(2, c, sh.getMaxRows() - 1, 1).setNumberFormat('@'));
+  } else if (norm_(sh.getRange(1, HEADERS.length).getValue()) === '') {
+    // Sheet cũ chưa có cột "Người nhập": thêm tiêu đề
+    sh.getRange(1, HEADERS.length).setValue('Người nhập')
+      .setFontWeight('bold').setBackground('#1f3a5f').setFontColor('#ffffff');
   }
   return sh;
 }
@@ -77,6 +80,15 @@ function findUser_(empId) {
   return null;
 }
 
+function allUsers_() {
+  const sh = userSheet_();
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, 5).getDisplayValues()
+    .filter(r => norm_(r[0]) !== '')
+    .map(r => ({ empId: norm_(r[0]), name: norm_(r[1]), dept: norm_(r[2]) }));
+}
+
 function auth_(body) {
   const cache = CacheService.getScriptCache();
   const key = 'fail_' + norm_(body.empId).toLowerCase();
@@ -114,6 +126,8 @@ function doPost(e) {
     switch (body.action) {
       case 'login':
         return json_({ ok: true, user: { empId: user.empId, name: user.name, dept: user.dept, role: user.role } });
+      case 'staff':
+        return json_({ ok: true, staff: allUsers_().map(u => ({ empId: u.empId, name: u.name, dept: u.dept })) });
       case 'list':
         return json_({ ok: true, rows: listRows_(user, body) });
       case 'add':
@@ -145,16 +159,18 @@ function listRows_(user, body) {
   const data = sh.getRange(2, 1, last - 1, HEADERS.length).getDisplayValues();
   data.forEach(r => {
     if (r[COL['Trạng thái']] === 'DELETED') return;
-    // PHÂN QUYỀN: NV chỉ thấy dòng của chính mình, QL thấy tất cả
-    if (user.role !== 'QL' && norm_(r[COL['Mã NV']]).toLowerCase() !== user.empId.toLowerCase()) return;
+    // PHÂN QUYỀN: NV chỉ thấy dòng của mình (hoặc dòng do mình nhập hộ), QL thấy tất cả
+    const me = user.empId.toLowerCase();
+    if (user.role !== 'QL' && norm_(r[COL['Mã NV']]).toLowerCase() !== me &&
+        norm_(r[COL['Người nhập']]).toLowerCase() !== me) return;
     if (body.month && String(r[COL['Ngày']]).slice(0, 7) !== body.month) return;
     rows.push({
       id: r[COL['ID']], sentAt: r[COL['Thời gian gửi']], date: r[COL['Ngày']],
       empId: r[COL['Mã NV']], name: r[COL['Họ tên']], dept: r[COL['Bộ phận']],
       start: r[COL['Bắt đầu']], end: r[COL['Kết thúc']],
       breakMin: Number(r[COL['Nghỉ (phút)']]) || 0, hours: Number(r[COL['Số giờ']]) || 0,
-      type: r[COL['Loại tăng ca']], rate: Number(r[COL['Hệ số']]) || 1,
-      task: r[COL['Nội dung công việc']], note: r[COL['Ghi chú']]
+      task: r[COL['Nội dung công việc']], note: r[COL['Ghi chú']],
+      enteredBy: r[COL['Người nhập']]
     });
   });
   rows.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
@@ -165,37 +181,55 @@ function addRow_(user, r) {
   if (!r.id) fail_('Thiếu ID');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date || '')) fail_('Ngày không hợp lệ');
   if (!/^\d{2}:\d{2}$/.test(r.start || '') || !/^\d{2}:\d{2}$/.test(r.end || '')) fail_('Giờ không hợp lệ');
-  if (!(r.type in TYPES)) fail_('Loại tăng ca không hợp lệ');
   const hours = calcHours_(r.start, r.end, r.breakMin);
   if (!(hours > 0 && hours <= 24)) fail_('Số giờ không hợp lệ');
 
+  // Danh sách người tăng ca (mặc định là chính người gửi); phải có trong sheet NhanVien
+  let ids = Array.isArray(r.empIds) && r.empIds.length ? r.empIds : [user.empId];
+  if (ids.length > 100) fail_('Chọn tối đa 100 người mỗi lần gửi');
+  const byId = {};
+  allUsers_().forEach(u => byId[u.empId.toLowerCase()] = u);
+  const people = [];
+  ids.forEach(x => {
+    const u = byId[norm_(x).toLowerCase()];
+    if (!u) fail_('Không có nhân viên mã ' + x);
+    if (!people.some(p => p.empId === u.empId)) people.push(u);
+  });
+
   const sh = dataSheet_();
   const last = sh.getLastRow();
-  if (last >= 2) {
-    const ids = sh.getRange(2, 1, last - 1, 1).getValues().flat();
-    if (ids.indexOf(r.id) !== -1) return json_({ ok: true, duplicate: true }); // gửi lại do mạng chập chờn
+  const existing = {};
+  if (last >= 2) sh.getRange(2, 1, last - 1, 1).getValues().flat().forEach(v => existing[v] = true);
+
+  const nowStr = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
+  const out = [];
+  people.forEach(p => {
+    const rid = people.length === 1 && p.empId === user.empId ? r.id : r.id + '_' + p.empId;
+    if (existing[rid]) return;   // đã ghi trước đó (gửi lại do mạng chập chờn)
+    const row = new Array(HEADERS.length).fill('');
+    row[COL['ID']] = rid;
+    row[COL['Thời gian gửi']] = nowStr;
+    row[COL['Ngày']] = r.date;
+    row[COL['Mã NV']] = p.empId;
+    row[COL['Họ tên']] = p.name;
+    row[COL['Bộ phận']] = p.dept;
+    row[COL['Bắt đầu']] = r.start;
+    row[COL['Kết thúc']] = r.end;
+    row[COL['Nghỉ (phút)']] = Number(r.breakMin) || 0;
+    row[COL['Số giờ']] = hours;
+    row[COL['Nội dung công việc']] = norm_(r.task).slice(0, 500);
+    row[COL['Ghi chú']] = norm_(r.note).slice(0, 500);
+    row[COL['Trạng thái']] = 'OK';
+    row[COL['Người nhập']] = user.empId;   // luôn là người đang đăng nhập
+    out.push(row);
+  });
+  if (out.length) {
+    const start = sh.getLastRow() + 1;
+    [3, 7, 8].forEach(c => sh.getRange(start, c, out.length, 1).setNumberFormat('@'));
+    sh.getRange(start, 1, out.length, HEADERS.length).setValues(out);
+    SpreadsheetApp.flush();
   }
-  const row = new Array(HEADERS.length).fill('');
-  row[COL['ID']] = r.id;
-  row[COL['Thời gian gửi']] = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
-  row[COL['Ngày']] = r.date;
-  row[COL['Mã NV']] = user.empId;          // luôn lấy theo người đăng nhập, không cho gửi hộ
-  row[COL['Họ tên']] = user.name;
-  row[COL['Bộ phận']] = user.dept;
-  row[COL['Bắt đầu']] = r.start;
-  row[COL['Kết thúc']] = r.end;
-  row[COL['Nghỉ (phút)']] = Number(r.breakMin) || 0;
-  row[COL['Số giờ']] = hours;
-  row[COL['Loại tăng ca']] = r.type;
-  row[COL['Hệ số']] = TYPES[r.type];
-  row[COL['Nội dung công việc']] = norm_(r.task).slice(0, 500);
-  row[COL['Ghi chú']] = norm_(r.note).slice(0, 500);
-  row[COL['Trạng thái']] = 'OK';
-  const target = sh.getLastRow() + 1;
-  [3, 7, 8].forEach(c => sh.getRange(target, c).setNumberFormat('@'));
-  sh.getRange(target, 1, 1, HEADERS.length).setValues([row]);
-  SpreadsheetApp.flush();
-  return json_({ ok: true });
+  return json_({ ok: true, added: out.length, duplicate: out.length === 0 });
 }
 
 function deleteRow_(user, id) {
@@ -205,8 +239,10 @@ function deleteRow_(user, id) {
   const data = sh.getRange(2, 1, last - 1, HEADERS.length).getDisplayValues();
   for (let i = 0; i < data.length; i++) {
     if (data[i][COL['ID']] === id && data[i][COL['Trạng thái']] !== 'DELETED') {
-      const owner = norm_(data[i][COL['Mã NV']]).toLowerCase() === user.empId.toLowerCase();
-      if (!owner && user.role !== 'QL') fail_('Bạn không có quyền xóa bản ghi này');
+      const me = user.empId.toLowerCase();
+      const allowed = norm_(data[i][COL['Mã NV']]).toLowerCase() === me ||
+                      norm_(data[i][COL['Người nhập']]).toLowerCase() === me;
+      if (!allowed && user.role !== 'QL') fail_('Bạn không có quyền xóa bản ghi này');
       sh.getRange(i + 2, COL['Trạng thái'] + 1).setValue('DELETED'); // giữ lại trong sheet làm bản sao lưu
       return json_({ ok: true });
     }

@@ -21,7 +21,7 @@ Web chạy trên GitHub Pages. Mỗi người đăng nhập bằng **Mã NV + PI
 
 - Xóa 2 dòng mẫu, nhập danh sách nhân viên thật. Mỗi người một **PIN** riêng (4–8 chữ số); nhân viên tự đổi được bằng nút **Đổi PIN**.
 - **NV**: chỉ gửi và xem bản ghi của mình. **QL**: xem cả phòng, có tab Tổng hợp, xóa được mọi bản ghi.
-- Họ tên và bộ phận trên bản ghi luôn lấy theo người đăng nhập, không gửi hộ người khác được.
+- Ai cũng có thể chọn **một hoặc nhiều nhân viên** khi gửi (cùng giờ, cùng nội dung); mỗi người một dòng trong sheet. Cột **Người nhập** ghi người bấm Gửi. Người nhập cũng thấy và xóa được các dòng mình đã nhập hộ.
 - Sai PIN 5 lần sẽ bị khóa 10 phút.
 
 ## Bước 3 – Gắn URL vào web và đưa lên GitHub
