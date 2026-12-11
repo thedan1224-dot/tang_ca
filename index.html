@@ -53,9 +53,22 @@
   .empty { color:#7a859a; padding:14px; text-align:center; }
   .warn { background:#fdecea; color:var(--err); padding:10px 12px; border-radius:8px; font-size:14px; }
   .login { max-width:380px; margin:40px auto; }
-  .picklist { border:1px solid var(--line); border-radius:7px; padding:8px; margin-top:8px; max-height:190px; overflow:auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:4px 12px; }
-  .picklist label { display:flex; gap:6px; align-items:center; font-weight:400; font-size:13px; margin:0; color:#1b2433; cursor:pointer; }
-  .picklist input { width:auto; }
+  .pickwrap { position:relative; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+  .chip { background:#e8edf5; color:var(--navy); border-radius:14px; padding:4px 6px 4px 10px; font-size:13px; display:inline-flex; gap:4px; align-items:center; }
+  .chip button { background:none; padding:0 4px; min-height:0; font-size:16px; color:var(--navy); line-height:1; }
+  .pickpanel { position:absolute; left:0; right:0; top:100%; z-index:20; background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.18); padding:10px; margin-top:4px; }
+  .picklist { margin-top:8px; max-height:220px; overflow:auto; display:grid; grid-template-columns:1fr; gap:2px; }
+  .picklist label { display:flex; gap:8px; align-items:center; font-weight:400; font-size:14px; margin:0; color:#1b2433; cursor:pointer; padding:6px 4px; border-radius:6px; }
+  .picklist label:hover { background:#f1f5fb; }
+  .picklist input { width:18px; height:18px; min-height:0; }
+  .linkbtn { background:none; color:var(--navy); padding:4px 6px; min-height:0; font-size:13px; text-decoration:underline; }
+  .btn-edit { background:transparent; color:var(--navy); padding:4px 8px; font-size:12px; }
+  details.editlog { margin-top:4px; font-size:12px; color:#7a5d00; text-align:left; }
+  details.editlog summary { cursor:pointer; }
+  details.editlog div { white-space:pre-wrap; background:#fff8e1; border-radius:6px; padding:6px 8px; margin-top:4px; color:#4a3b00; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:50; display:flex; align-items:flex-start; justify-content:center; overflow:auto; padding:16px 10px; }
+  .modalbox { background:#fff; border-radius:12px; padding:16px; width:min(600px,100%); margin:auto; }
   #pickCount { color:var(--navy); font-weight:700; }
   .kpis { display:flex; gap:12px; flex-wrap:wrap; margin:12px 0; }
   .kpi { background:#f1f5fb; border-radius:8px; padding:8px 14px; font-size:13px; } .kpi b { display:block; font-size:18px; color:var(--navy); }
@@ -78,10 +91,8 @@
     .row { gap:8px; }
     .row > div { flex:1 1 140px; }
     .row > button { flex:1 1 120px; }
-    #pickSearch { max-width:none !important; flex:1 1 100%; }
-    .picklist { grid-template-columns:1fr; max-height:240px; }
-    .picklist label { padding:7px 4px; font-size:15px; }
-    .picklist input { width:20px; height:20px; min-height:0; }
+    .picklist label { padding:9px 4px; font-size:15px; }
+    .btn-edit { border:1px solid var(--navy); border-radius:8px; padding:8px 14px; font-size:14px; margin-right:8px; }
     #btnSend { flex:2 1 160px; }
     .calc { font-size:15px; }
     .kpis { display:grid; grid-template-columns:1fr 1fr; }
@@ -142,15 +153,20 @@
       <h2>Gửi chấm công tăng ca</h2>
       <form id="form" autocomplete="off">
         <div class="grid">
-          <div class="full">
-            <label>Nhân viên tăng ca * (chọn một hoặc nhiều người) — đã chọn: <span id="pickCount">0</span></label>
-            <div class="row">
-              <input id="pickSearch" placeholder="Tìm tên / mã NV" style="max-width:240px">
-              <button type="button" class="btn-light" id="pickMe">Chỉ mình tôi</button>
-              <button type="button" class="btn-light" id="pickAll">Chọn tất cả đang hiện</button>
-              <button type="button" class="btn-light" id="pickNone">Bỏ chọn</button>
+          <div class="full pickwrap" id="pickWrap">
+            <label>Nhân viên tăng ca * — đã chọn: <span id="pickCount">0</span></label>
+            <div id="chips" class="chips"></div>
+            <button type="button" class="btn-light" id="pickToggle" style="width:100%;text-align:left">＋ Chọn nhân viên ▾</button>
+            <div id="pickPanel" class="pickpanel hide">
+              <input id="pickSearch" placeholder="Tìm tên / mã NV">
+              <div class="row" style="margin-top:6px">
+                <button type="button" class="linkbtn" id="pickMe">Chỉ mình tôi</button>
+                <button type="button" class="linkbtn" id="pickAll">Chọn tất cả đang hiện</button>
+                <button type="button" class="linkbtn" id="pickNone">Bỏ chọn</button>
+              </div>
+              <div id="pickList" class="picklist"></div>
+              <button type="button" class="btn-primary" id="pickDone" style="width:100%;margin-top:8px">Xong</button>
             </div>
-            <div id="pickList" class="picklist"></div>
           </div>
           <div><label>Ngày tăng ca *</label><input type="date" id="date" required></div>
           <div><label>Giờ bắt đầu *</label><input type="time" id="start" required value="17:00"></div>
@@ -205,6 +221,30 @@
     </section>
   </div>
 </main>
+
+<div id="editModal" class="modal hide">
+  <div class="modalbox">
+    <h2 style="margin:0 0 4px;color:var(--navy);font-size:16px">Sửa bản ghi tăng ca</h2>
+    <div id="edWho" style="margin-bottom:10px;font-size:14px;color:#4a566b"></div>
+    <form id="editForm" autocomplete="off">
+      <div class="grid">
+        <div><label>Ngày tăng ca *</label><input type="date" id="edDate" required></div>
+        <div><label>Nghỉ giữa ca (phút)</label><input type="number" id="edBreak" min="0" max="600"></div>
+        <div><label>Giờ bắt đầu *</label><input type="time" id="edStart" required></div>
+        <div><label>Giờ kết thúc *</label><input type="time" id="edEnd" required></div>
+        <div class="full"><label>Nội dung công việc</label><textarea id="edTask" rows="3" maxlength="1000"></textarea></div>
+        <div class="full"><label>Ghi chú</label><input id="edNote" maxlength="500"></div>
+        <div class="full calc"><div>Số giờ tăng ca: <b id="edHours">0</b> giờ</div></div>
+      </div>
+      <p style="font-size:12px;color:#7a5d00;margin:10px 0 0">Hệ thống sẽ lưu lại thời gian sửa và nội dung đã thay đổi (cũ → mới).</p>
+      <div class="row" style="margin-top:12px">
+        <button class="btn-primary" id="edSave" type="submit">Lưu thay đổi</button>
+        <button class="btn-light" id="edCancel" type="button">Hủy</button>
+      </div>
+      <div id="edMsg" class="msg"></div>
+    </form>
+  </div>
+</div>
 
 <script>
 /* ===== CẤU HÌNH: dán URL Web app của Apps Script vào đây ===== */
@@ -307,13 +347,26 @@ function renderPick() {
   $('pickList').innerHTML = pickFiltered().map(s =>
     `<label><input type="checkbox" data-emp="${esc(s.empId)}" ${selected.has(s.empId) ? 'checked' : ''}> ${esc(s.name)} <small>(${esc(s.empId)})</small></label>`).join('')
     || '<span class="empty">Không có nhân viên</span>';
+  renderChips();
+}
+function renderChips() {
   $('pickCount').textContent = selected.size;
+  $('chips').innerHTML = [...selected].map(id =>
+    `<span class="chip">${esc(nameOf(id))} <button type="button" data-rm="${esc(id)}" aria-label="Bỏ">×</button></span>`).join('')
+    || '<small style="color:var(--err)">Chưa chọn ai</small>';
 }
 $('pickList').addEventListener('change', ev => {
   const id = ev.target.dataset && ev.target.dataset.emp; if (!id) return;
   ev.target.checked ? selected.add(id) : selected.delete(id);
-  $('pickCount').textContent = selected.size;
+  renderChips();
 });
+$('chips').addEventListener('click', ev => {
+  const id = ev.target.dataset && ev.target.dataset.rm; if (!id) return;
+  selected.delete(id); renderPick();
+});
+$('pickToggle').onclick = () => { $('pickPanel').classList.toggle('hide'); if (!$('pickPanel').classList.contains('hide')) $('pickSearch').focus(); };
+$('pickDone').onclick = () => $('pickPanel').classList.add('hide');
+document.addEventListener('click', ev => { if (!ev.composedPath().includes($('pickWrap'))) $('pickPanel').classList.add('hide'); });
 $('pickSearch').addEventListener('input', renderPick);
 $('pickMe').onclick = () => { selected = new Set([auth.empId]); renderPick(); };
 $('pickAll').onclick = () => { pickFiltered().forEach(s => selected.add(s.empId)); renderPick(); };
@@ -421,8 +474,8 @@ function render() {
     <tr class="${r._pending ? 'pending' : ''}">
       ${isQL ? `<td data-label="Mã NV">${esc(r.empId)}</td><td data-label="Họ tên">${esc(r.name)}</td>` : ''}
       <td data-label="Ngày">${esc(r.date)}</td><td data-label="Giờ">${esc(r.start)}–${esc(r.end)}</td><td class="num" data-label="Số giờ">${r.hours}</td>
-      <td data-label="Nội dung"><span>${esc(r.task)}${r.note ? '<br><small>' + esc(r.note) + '</small>' : ''}${r.enteredBy && r.enteredBy.toLowerCase() !== String(r.empId).toLowerCase() ? '<br><small>nhập bởi ' + esc(r.enteredBy) + '</small>' : ''}</span></td>
-      <td class="act">${r._pending ? '<small>chờ gửi</small>' : `<button class="btn-del" data-id="${esc(r.id)}">Xóa</button>`}</td>
+      <td data-label="Nội dung"><span>${esc(r.task)}${r.note ? '<br><small>' + esc(r.note) + '</small>' : ''}${r.enteredBy && r.enteredBy.toLowerCase() !== String(r.empId).toLowerCase() ? '<br><small>nhập bởi ' + esc(r.enteredBy) + '</small>' : ''}${r.editedAt ? `<details class="editlog"><summary>✎ Đã sửa lúc ${esc(r.editedAt)} — xem nội dung sửa</summary><div>${esc(r.editLog)}</div></details>` : ''}</span></td>
+      <td class="act">${r._pending ? '<small>chờ gửi</small>' : `<button class="btn-edit" data-edit="${esc(r.id)}">Sửa</button><button class="btn-del" data-id="${esc(r.id)}">Xóa</button>`}</td>
     </tr>`).join('') : `<tr><td colspan="8" class="empty">Chưa có dữ liệu</td></tr>`;
   $('kN').textContent = list.length;
   $('kH').textContent = rnd(list.reduce((s, r) => s + +r.hours, 0));
@@ -441,6 +494,8 @@ function render() {
 }
 
 $('tbody').addEventListener('click', async ev => {
+  const ed = ev.target.dataset && ev.target.dataset.edit;
+  if (ed) { openEdit(ed); return; }
   const id = ev.target.dataset && ev.target.dataset.id;
   if (!id || !confirm('Xóa bản ghi tăng ca này?')) return;
   try {
@@ -450,12 +505,41 @@ $('tbody').addEventListener('click', async ev => {
   } catch { alert('Lỗi mạng, chưa xóa được.'); }
 });
 
+/* ---------- Sửa bản ghi ---------- */
+let editingId = null;
+function edHours() { $('edHours').textContent = calcHoursOf({ start: $('edStart').value || '00:00', end: $('edEnd').value || '00:00', breakMin: +$('edBreak').value || 0 }); }
+['edStart','edEnd','edBreak'].forEach(id => $(id).addEventListener('input', edHours));
+function openEdit(id) {
+  const r = rows.find(x => x.id === id); if (!r) return;
+  editingId = id;
+  $('edWho').textContent = `${r.name} (${r.empId})`;
+  $('edDate').value = r.date; $('edStart').value = r.start; $('edEnd').value = r.end;
+  $('edBreak').value = r.breakMin || 0; $('edTask').value = r.task || ''; $('edNote').value = r.note || '';
+  $('edMsg').textContent = ''; $('edMsg').className = 'msg';
+  edHours(); $('editModal').classList.remove('hide');
+}
+function closeEdit() { $('editModal').classList.add('hide'); editingId = null; }
+$('edCancel').onclick = closeEdit;
+$('editForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const btn = $('edSave'); btn.disabled = true; btn.textContent = 'Đang lưu…';
+  try {
+    const res = await api('edit', { id: editingId, changes: {
+      date: $('edDate').value, start: $('edStart').value, end: $('edEnd').value,
+      breakMin: +$('edBreak').value || 0, task: $('edTask').value.trim(), note: $('edNote').value.trim() } });
+    if (!res.ok) throw new Error(res.error);
+    if (res.unchanged) { $('edMsg').textContent = 'Bạn chưa thay đổi gì.'; $('edMsg').className = 'msg'; }
+    else { closeEdit(); await loadRows(); }
+  } catch (e) { $('edMsg').textContent = e.message === 'Failed to fetch' ? 'Lỗi mạng, chưa lưu được.' : e.message; $('edMsg').className = 'msg err'; }
+  finally { btn.disabled = false; btn.textContent = 'Lưu thay đổi'; }
+});
+
 $('btnCsv').onclick = () => {
   const list = visible().filter(r => !r._pending);
-  const head = ['Ngày','Mã NV','Họ tên','Bộ phận','Bắt đầu','Kết thúc','Nghỉ (phút)','Số giờ','Nội dung','Ghi chú'];
+  const head = ['Ngày','Mã NV','Họ tên','Bộ phận','Bắt đầu','Kết thúc','Nghỉ (phút)','Số giờ','Nội dung','Ghi chú','Sửa lúc','Nội dung sửa'];
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const csv = [head.map(q).join(',')].concat(list.map(r =>
-    [r.date,r.empId,r.name,r.dept,r.start,r.end,r.breakMin,r.hours,r.task,r.note].map(q).join(','))).join('\r\n');
+    [r.date,r.empId,r.name,r.dept,r.start,r.end,r.breakMin,r.hours,r.task,r.note,r.editedAt,r.editLog].map(q).join(','))).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `tang-ca-${$('month').value || 'tat-ca'}.csv`; a.click();

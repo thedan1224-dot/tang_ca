@@ -34,3 +34,5 @@ Web chạy trên GitHub Pages. Mỗi người đăng nhập bằng **Mã NV + PI
 - Nên để repository GitHub ở chế độ **Private** nếu gói của bạn cho phép dùng Pages với repo private. File `index.html` chỉ chứa URL API, không chứa dữ liệu hay PIN.
 - Bản ghi bị xóa chỉ được đánh dấu `DELETED` trong sheet `TangCa` (giữ làm bản sao lưu), web không hiển thị nữa.
 - Mất mạng: bản ghi được giữ trên máy (nền vàng) và tự gửi lại; mỗi bản ghi có ID riêng nên không bị trùng.
+
+- Sửa bản ghi: bấm nút Sửa trên từng dòng; hệ thống ghi cột Sửa lúc và Nội dung sửa (cũ → mới, ai sửa).
