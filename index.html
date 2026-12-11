@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Chấm công tăng ca - Phòng KSCL</title>
+<style>
+  :root { --navy:#1f3a5f; --gold:#c9a227; --bg:#f4f6fa; --line:#dde3ee; --ok:#1d8a4a; --err:#c0392b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:#1b2433; }
+  header { background:var(--navy); color:#fff; padding:12px 20px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  header h1 { margin:0; font-size:18px; } header h1 span { color:var(--gold); }
+  .hright { display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  .pill { padding:4px 10px; border-radius:12px; background:rgba(255,255,255,.15); }
+  header button { background:rgba(255,255,255,.18); color:#fff; padding:5px 10px; font-size:12px; }
+  main { max-width:1100px; margin:18px auto; padding:0 14px; display:grid; gap:18px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .card h2 { margin:0 0 12px; font-size:16px; color:var(--navy); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  label { display:block; font-size:12px; font-weight:600; color:#4a566b; margin-bottom:4px; }
+  input, select { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:14px; font-family:inherit; background:#fff; }
+  input:focus, select:focus { outline:2px solid var(--gold); border-color:transparent; }
+  input[readonly] { background:#f1f5fb; color:#4a566b; }
+  .full { grid-column:1/-1; }
+  .calc { background:#f1f5fb; border-radius:8px; padding:10px 12px; font-size:14px; display:flex; gap:20px; flex-wrap:wrap; }
+  .calc b { color:var(--navy); }
+  button { cursor:pointer; border:0; border-radius:8px; padding:10px 18px; font-size:14px; font-weight:600; }
+  .btn-primary { background:var(--navy); color:#fff; } .btn-primary:disabled { opacity:.55; cursor:wait; }
+  .btn-light { background:#e8edf5; color:var(--navy); }
+  .btn-del { background:transparent; color:var(--err); padding:4px 8px; font-size:12px; }
+  .row { display:flex; gap:10px; align-items:end; flex-wrap:wrap; }
+  .msg { margin-top:10px; font-size:14px; min-height:20px; } .msg.ok { color:var(--ok); } .msg.err { color:var(--err); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { background:#f1f5fb; color:var(--navy); position:sticky; top:0; }
+  .tablewrap { overflow:auto; max-height:520px; }
+  .num { text-align:right; white-space:nowrap; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11px; background:#fff4d1; color:#7a5d00; }
+  .pending { background:#fff8e1; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; }
+  .tabs button { background:#e8edf5; color:var(--navy); padding:8px 16px; }
+  .tabs button.active { background:var(--navy); color:#fff; }
+  .hide { display:none !important; }
+  .empty { color:#7a859a; padding:14px; text-align:center; }
+  .warn { background:#fdecea; color:var(--err); padding:10px 12px; border-radius:8px; font-size:14px; }
+  .login { max-width:380px; margin:40px auto; }
+  .kpis { display:flex; gap:12px; flex-wrap:wrap; margin:12px 0; }
+  .kpi { background:#f1f5fb; border-radius:8px; padding:8px 14px; font-size:13px; } .kpi b { display:block; font-size:18px; color:var(--navy); }
+</style>
+</head>
+<body>
+<header>
+  <h1>⏱ <span>Chấm công</span> tăng ca · Phòng KSCL</h1>
+  <div class="hright">
+    <span id="who" class="pill hide"></span>
+    <span id="status" class="pill"></span>
+    <button id="btnPin" class="hide">Đổi PIN</button>
+    <button id="btnLogout" class="hide">Đăng xuất</button>
+  </div>
+</header>
+
+<main>
+  <div id="cfgWarn" class="warn hide">Chưa cấu hình <b>API_URL</b> trong file index.html. Xem hướng dẫn trong README.md.</div>
+
+  <!-- Đăng nhập -->
+  <section id="loginView" class="card login">
+    <h2>Đăng nhập</h2>
+    <form id="loginForm" autocomplete="on">
+      <div style="margin-bottom:12px"><label>Mã nhân viên</label><input id="lgEmp" autocomplete="username" required></div>
+      <div style="margin-bottom:12px"><label>Mã PIN</label><input id="lgPin" type="password" inputmode="numeric" autocomplete="current-password" required></div>
+      <button class="btn-primary" id="btnLogin" type="submit" style="width:100%">Đăng nhập</button>
+      <div id="lgMsg" class="msg"></div>
+    </form>
+  </section>
+
+  <!-- Sau đăng nhập -->
+  <div id="appView" class="hide" style="display:grid;gap:18px">
+    <div class="tabs">
+      <button id="tabSend" class="active">📝 Gửi tăng ca</button>
+      <button id="tabList">📋 Danh sách tăng ca</button>
+      <button id="tabSum" class="hide">📊 Tổng hợp (QL)</button>
+    </div>
+
+    <!-- TAB GỬI -->
+    <section id="viewSend" class="card">
+      <h2>Gửi chấm công tăng ca</h2>
+      <form id="form" autocomplete="off">
+        <div class="grid">
+          <div><label>Họ và tên</label><input id="fName" readonly></div>
+          <div><label>Mã nhân viên</label><input id="fEmp" readonly></div>
+          <div><label>Ngày tăng ca *</label><input type="date" id="date" required></div>
+          <div><label>Loại tăng ca *</label>
+            <select id="type">
+              <option value="Ngày thường">Ngày thường (150%)</option>
+              <option value="Ngày nghỉ hằng tuần">Ngày nghỉ hằng tuần (200%)</option>
+              <option value="Ngày lễ, Tết">Ngày lễ, Tết (300%)</option>
+            </select>
+          </div>
+          <div><label>Giờ bắt đầu *</label><input type="time" id="start" required value="17:00"></div>
+          <div><label>Giờ kết thúc *</label><input type="time" id="end" required value="19:00"></div>
+          <div><label>Nghỉ giữa ca (phút)</label><input type="number" id="breakMin" min="0" max="600" value="0"></div>
+          <div class="full"><label>Nội dung công việc</label><input id="task" maxlength="500" placeholder="VD: Kiểm tra lô hàng xuất khẩu"></div>
+          <div class="full"><label>Ghi chú</label><input id="note" maxlength="500"></div>
+          <div class="full calc">
+            <div>Số giờ tăng ca: <b id="calcHours">0</b> giờ</div>
+            <div>Quy đổi theo hệ số: <b id="calcEq">0</b> giờ</div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn-primary" id="btnSend" type="submit">Gửi</button>
+          <button class="btn-light" type="button" id="btnReset">Nhập lại</button>
+        </div>
+        <div id="msg" class="msg"></div>
+      </form>
+    </section>
+
+    <!-- TAB DANH SÁCH -->
+    <section id="viewList" class="card hide">
+      <div class="row" style="justify-content:space-between">
+        <h2 id="listTitle" style="margin:0">Danh sách tăng ca của tôi</h2>
+        <div class="row">
+          <div><label>Tháng</label><input type="month" id="month"></div>
+          <div id="searchBox" class="hide"><label>Tìm kiếm</label><input id="search" placeholder="Tên / mã NV"></div>
+          <button class="btn-light" id="btnRefresh" type="button">↻ Tải lại</button>
+          <button class="btn-light" id="btnCsv" type="button">⬇ Xuất CSV</button>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="kpi">Số lần<b id="kN">0</b></div>
+        <div class="kpi">Tổng giờ<b id="kH">0</b></div>
+        <div class="kpi">Giờ quy đổi<b id="kEq">0</b></div>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr id="listHead"></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB TỔNG HỢP (chỉ QL) -->
+    <section id="viewSum" class="card hide">
+      <h2>Tổng hợp theo nhân viên (theo tháng đang chọn ở tab Danh sách)</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Mã NV</th><th>Họ tên</th><th>Bộ phận</th><th class="num">Số lần</th><th class="num">Tổng giờ</th><th class="num">Giờ quy đổi</th></tr></thead>
+          <tbody id="sumBody"></tbody><tfoot id="sumFoot"></tfoot>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+/* ===== CẤU HÌNH: dán URL Web app của Apps Script vào đây ===== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbw07iRbmmYP-gfpNoMit6kszeHYv0oAhaHqTlZEyFpU-jaKk7Cb7on5784umspVJwlLiQ/exec';
+const AUTO_REFRESH_MS = 30000;
+/* ============================================================ */
+
+const $ = id => document.getElementById(id);
+const LS_AUTH = 'tangca_auth_v2', LS_PENDING = 'tangca_pending_v2';
+let auth = null;   // {empId, pin, name, dept, role}
+let rows = [];
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+const getJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const setJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const rnd = x => Math.round(x * 100) / 100;
+const configured = () => API_URL && !API_URL.startsWith('PASTE_');
+
+/* ---------- API (mọi lệnh đều POST kèm Mã NV + PIN, máy chủ kiểm tra) ---------- */
+async function api(action, extra) {
+  const r = await fetch(API_URL, {
+    method: 'POST', redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },  // tránh preflight CORS
+    body: JSON.stringify({ action, empId: auth.empId, pin: auth.pin, ...extra })
+  });
+  return r.json();
+}
+
+/* ---------- Đăng nhập ---------- */
+$('loginForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  if (!configured()) { $('cfgWarn').classList.remove('hide'); return; }
+  const btn = $('btnLogin'); btn.disabled = true; btn.textContent = 'Đang kiểm tra…';
+  $('lgMsg').textContent = ''; $('lgMsg').className = 'msg';
+  try {
+    auth = { empId: $('lgEmp').value.trim(), pin: $('lgPin').value.trim() };
+    const res = await api('login');
+    if (!res.ok) throw new Error(res.error);
+    auth = { ...auth, ...res.user };
+    setJSON(LS_AUTH, auth);
+    enterApp();
+  } catch (e) {
+    auth = null;
+    $('lgMsg').textContent = e.message === 'Failed to fetch' ? 'Không kết nối được máy chủ.' : e.message;
+    $('lgMsg').className = 'msg err';
+  } finally { btn.disabled = false; btn.textContent = 'Đăng nhập'; }
+});
+
+function logout() {
+  try { localStorage.removeItem(LS_AUTH); } catch {}
+  auth = null; rows = [];
+  $('appView').classList.add('hide'); $('loginView').classList.remove('hide');
+  $('who').classList.add('hide'); $('btnPin').classList.add('hide'); $('btnLogout').classList.add('hide');
+  $('lgPin').value = ''; setStatus('');
+}
+$('btnLogout').onclick = logout;
+
+$('btnPin').onclick = async () => {
+  const p = prompt('Nhập PIN mới (4–8 chữ số):');
+  if (p === null) return;
+  try {
+    const res = await api('changePin', { newPin: p });
+    if (!res.ok) { alert(res.error); return; }
+    auth.pin = p.trim(); setJSON(LS_AUTH, auth); alert('Đã đổi PIN.');
+  } catch { alert('Lỗi mạng, chưa đổi được PIN.'); }
+};
+
+function enterApp() {
+  $('loginView').classList.add('hide'); $('appView').classList.remove('hide');
+  $('who').textContent = `${auth.name} (${auth.empId})${auth.role === 'QL' ? ' · QL' : ''}`;
+  $('who').classList.remove('hide'); $('btnPin').classList.remove('hide'); $('btnLogout').classList.remove('hide');
+  $('fName').value = auth.name; $('fEmp').value = auth.empId;
+  $('tabSum').classList.toggle('hide', auth.role !== 'QL');
+  $('searchBox').classList.toggle('hide', auth.role !== 'QL');
+  $('listTitle').textContent = auth.role === 'QL' ? 'Danh sách tăng ca của phòng' : 'Danh sách tăng ca của tôi';
+  $('listHead').innerHTML = (auth.role === 'QL' ? '<th>Mã NV</th><th>Họ tên</th>' : '') +
+    '<th>Ngày</th><th>Giờ</th><th class="num">Số giờ</th><th>Loại</th><th>Nội dung</th><th></th>';
+  tab('send'); updateCalc();
+  flushPending().then(loadRows);
+}
+
+/* ---------- Tabs ---------- */
+function tab(w) {
+  ['Send','List','Sum'].forEach(n => {
+    $('tab' + n).classList.toggle('active', w === n.toLowerCase());
+    $('view' + n).classList.toggle('hide', w !== n.toLowerCase());
+  });
+  if (w !== 'send') loadRows();
+}
+$('tabSend').onclick = () => tab('send'); $('tabList').onclick = () => tab('list'); $('tabSum').onclick = () => tab('sum');
+
+/* ---------- Tính giờ ---------- */
+function calcHours() {
+  const s = $('start').value, e = $('end').value;
+  if (!s || !e) return 0;
+  const a = +s.slice(0,2)*60 + +s.slice(3); let b = +e.slice(0,2)*60 + +e.slice(3);
+  if (b <= a) b += 1440;
+  return rnd(Math.max(0, b - a - (+$('breakMin').value || 0)) / 60);
+}
+const RATES = { 'Ngày thường': 1.5, 'Ngày nghỉ hằng tuần': 2, 'Ngày lễ, Tết': 3 };
+function updateCalc() { const h = calcHours(); $('calcHours').textContent = h; $('calcEq').textContent = rnd(h * RATES[$('type').value]); }
+['start','end','breakMin','type'].forEach(id => $(id).addEventListener('input', updateCalc));
+
+/* ---------- Trạng thái / thông báo ---------- */
+function setStatus(t) { $('status').textContent = t; $('status').classList.toggle('hide', !t); }
+function showMsg(t, cls) { $('msg').textContent = t; $('msg').className = 'msg ' + (cls || ''); }
+const pendingList = () => getJSON(LS_PENDING, []).filter(p => auth && p.owner === auth.empId);
+const allPending = () => getJSON(LS_PENDING, []);
+function refreshStatus(extra) { const n = pendingList().length; setStatus(n ? `⚠ ${n} bản ghi chờ gửi` : (extra || '✓ Đã đồng bộ')); }
+
+/* ---------- Gửi + hàng đợi ---------- */
+let flushing = false;
+async function flushPending() {
+  if (flushing || !auth || !configured()) return;
+  flushing = true;
+  try {
+    for (const rec of pendingList()) {
+      try {
+        const res = await api('add', { record: rec });
+        if (res.ok || res.error) {   // thành công, hoặc máy chủ từ chối vì dữ liệu sai -> bỏ khỏi hàng đợi
+          if (!res.ok) showMsg('Máy chủ từ chối 1 bản ghi: ' + res.error, 'err');
+          setJSON(LS_PENDING, allPending().filter(x => x.id !== rec.id));
+        }
+      } catch { break; }
+    }
+  } finally { flushing = false; refreshStatus(); }
+}
+
+$('form').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  if (calcHours() <= 0) { showMsg('Số giờ tăng ca phải lớn hơn 0 (kiểm tra giờ bắt đầu/kết thúc/nghỉ).', 'err'); return; }
+  const rec = {
+    id: uid(), owner: auth.empId, date: $('date').value, start: $('start').value, end: $('end').value,
+    breakMin: +$('breakMin').value || 0, type: $('type').value, task: $('task').value.trim(), note: $('note').value.trim()
+  };
+  const btn = $('btnSend'); btn.disabled = true; btn.textContent = 'Đang gửi…';
+  setJSON(LS_PENDING, [...allPending(), rec]);   // lưu hàng đợi trước để mất mạng không mất dữ liệu
+  await flushPending();
+  if (allPending().some(x => x.id === rec.id)) showMsg('Chưa gửi được (mất mạng hoặc máy chủ bận). Dữ liệu đã lưu tạm trên máy và sẽ tự gửi lại.', 'err');
+  else { showMsg('✓ Đã gửi và lưu vào Google Sheet.', 'ok'); resetForm(); }
+  btn.disabled = false; btn.textContent = 'Gửi';
+});
+function resetForm() { $('task').value = ''; $('note').value = ''; $('breakMin').value = 0; updateCalc(); }
+$('btnReset').onclick = () => { resetForm(); showMsg(''); };
+
+/* ---------- Danh sách ---------- */
+async function loadRows() {
+  if (!auth) return;
+  try {
+    const res = await api('list', { month: $('month').value });
+    if (!res.ok) {
+      if (/PIN|mã nhân viên/i.test(res.error)) { logout(); $('lgMsg').textContent = 'Phiên đăng nhập hết hiệu lực, vui lòng đăng nhập lại.'; $('lgMsg').className = 'msg err'; return; }
+      throw new Error(res.error);
+    }
+    rows = res.rows; refreshStatus('✓ Đã đồng bộ ' + new Date().toLocaleTimeString('vi-VN'));
+  } catch { setStatus('Ngoại tuyến – không tải được dữ liệu'); }
+  render();
+}
+
+function visible() {
+  const month = $('month').value, q = $('search').value.trim().toLowerCase();
+  const pend = pendingList().filter(p => !month || p.date.startsWith(month)).map(p => ({
+    ...p, empId: auth.empId, name: auth.name, dept: auth.dept, hours: calcHoursOf(p), rate: RATES[p.type] || 1, _pending: true }));
+  let all = [...pend, ...rows.filter(r => !pend.some(p => p.id === r.id))];
+  all.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  if (q) all = all.filter(r => [r.name, r.empId, r.dept].join(' ').toLowerCase().includes(q));
+  return all;
+}
+function calcHoursOf(p) {
+  const a = +p.start.slice(0,2)*60 + +p.start.slice(3); let b = +p.end.slice(0,2)*60 + +p.end.slice(3);
+  if (b <= a) b += 1440; return rnd(Math.max(0, b - a - (p.breakMin || 0)) / 60);
+}
+
+function render() {
+  if (!auth) return;
+  const list = visible(), isQL = auth.role === 'QL';
+  $('tbody').innerHTML = list.length ? list.map(r => `
+    <tr class="${r._pending ? 'pending' : ''}">
+      ${isQL ? `<td>${esc(r.empId)}</td><td>${esc(r.name)}</td>` : ''}
+      <td>${esc(r.date)}</td><td>${esc(r.start)}–${esc(r.end)}</td><td class="num">${r.hours}</td>
+      <td><span class="tag">${esc(r.type)}</span></td>
+      <td>${esc(r.task)}${r.note ? '<br><small>' + esc(r.note) + '</small>' : ''}</td>
+      <td>${r._pending ? '<small>chờ gửi</small>' : `<button class="btn-del" data-id="${esc(r.id)}">Xóa</button>`}</td>
+    </tr>`).join('') : `<tr><td colspan="9" class="empty">Chưa có dữ liệu</td></tr>`;
+  $('kN').textContent = list.length;
+  $('kH').textContent = rnd(list.reduce((s, r) => s + +r.hours, 0));
+  $('kEq').textContent = rnd(list.reduce((s, r) => s + r.hours * r.rate, 0));
+
+  if (isQL) {
+    const g = {};
+    list.forEach(r => { const k = r.empId + '|' + r.name; g[k] = g[k] || { empId: r.empId, name: r.name, dept: r.dept, n: 0, h: 0, eq: 0 };
+      g[k].n++; g[k].h += +r.hours; g[k].eq += r.hours * r.rate; });
+    const arr = Object.values(g).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    $('sumBody').innerHTML = arr.length ? arr.map(x => `<tr><td>${esc(x.empId)}</td><td>${esc(x.name)}</td><td>${esc(x.dept)}</td>
+      <td class="num">${x.n}</td><td class="num">${rnd(x.h)}</td><td class="num">${rnd(x.eq)}</td></tr>`).join('')
+      : `<tr><td colspan="6" class="empty">Chưa có dữ liệu</td></tr>`;
+    $('sumFoot').innerHTML = arr.length ? `<tr><th colspan="3">Tổng</th><th class="num">${arr.reduce((s,x)=>s+x.n,0)}</th>
+      <th class="num">${rnd(arr.reduce((s,x)=>s+x.h,0))}</th><th class="num">${rnd(arr.reduce((s,x)=>s+x.eq,0))}</th></tr>` : '';
+  }
+}
+
+$('tbody').addEventListener('click', async ev => {
+  const id = ev.target.dataset && ev.target.dataset.id;
+  if (!id || !confirm('Xóa bản ghi tăng ca này?')) return;
+  try {
+    const res = await api('delete', { id });
+    if (!res.ok) { alert(res.error || 'Không xóa được'); return; }
+    await loadRows();
+  } catch { alert('Lỗi mạng, chưa xóa được.'); }
+});
+
+$('btnCsv').onclick = () => {
+  const list = visible().filter(r => !r._pending);
+  const head = ['Ngày','Mã NV','Họ tên','Bộ phận','Bắt đầu','Kết thúc','Nghỉ (phút)','Số giờ','Loại tăng ca','Hệ số','Nội dung','Ghi chú'];
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const csv = [head.map(q).join(',')].concat(list.map(r =>
+    [r.date,r.empId,r.name,r.dept,r.start,r.end,r.breakMin,r.hours,r.type,r.rate,r.task,r.note].map(q).join(','))).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `tang-ca-${$('month').value || 'tat-ca'}.csv`; a.click();
+};
+
+$('month').addEventListener('change', loadRows);
+$('search').addEventListener('input', render);
+$('btnRefresh').onclick = async () => { await flushPending(); loadRows(); };
+window.addEventListener('online', async () => { await flushPending(); loadRows(); });
+
+/* ---------- Khởi động ---------- */
+$('date').value = todayStr();
+$('month').value = todayStr().slice(0, 7);
+if (!configured()) $('cfgWarn').classList.remove('hide');
+const saved = getJSON(LS_AUTH, null);
+if (saved && saved.empId && saved.pin) {
+  auth = saved; enterApp();   // máy chủ sẽ kiểm tra lại PIN ở lần gọi đầu; sai thì tự đăng xuất
+}
+setInterval(async () => {
+  if (!auth || document.hidden) return;
+  await flushPending();
+  if ($('viewSend').classList.contains('hide')) loadRows();   // chỉ tải lại khi đang xem danh sách/tổng hợp
+}, AUTO_REFRESH_MS);
+</script>
+</body>
+</html>
